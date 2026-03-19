@@ -59,7 +59,7 @@ def simulate():
                 timeout=5,
             )
             result = resp.json()
-        except requests.RequestException:
+        except Exception:
             return jsonify({"error": "reCAPTCHA verification unavailable"}), 503
 
         if not result.get("success") or result.get("score", 1.0) < 0.5:
