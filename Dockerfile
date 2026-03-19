@@ -22,11 +22,11 @@ COPY nginx.conf /etc/nginx/nginx.conf
 # Gunicorn startup script
 RUN printf '#!/bin/sh\n\
 set -e\n\
-nginx\n\
+nginx -g "daemon off;" &\n\
 exec gunicorn --bind 127.0.0.1:8000 \\\n\
               --workers 2 \\\n\
               --timeout 30 \\\n\
-              --access-logfile - \\\n\
+              --access-logfile /dev/null \\\n\
               --error-logfile - \\\n\
               main:app\n' > /start.sh && chmod +x /start.sh
 

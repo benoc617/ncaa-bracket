@@ -392,6 +392,18 @@ body {
   color: var(--muted);
   text-align: center;
 }
+.instructions-bar {
+  padding: 6px 20px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.8;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.instructions-bar strong { color: var(--text); font-weight: 600; }
+.instructions-bar em { color: var(--text); font-style: normal; font-weight: 500; }
+
 .attribution-bar a {
   color: #58a6ff;
   text-decoration: none;

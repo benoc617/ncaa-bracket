@@ -24,7 +24,6 @@ const LS_KEY = "ncaaBracket2026v2";
 let state = {
   teamNames:   {},   // "East-1" → "Duke"  (R64 name overrides)
   mode:        "standard",
-  captchaToken: null,
   gameResults: {},   // gameId → { team1, team2, winner, manual }
 };
 
@@ -235,15 +234,13 @@ async function resimulateAll() {
     const resp = await fetch("/bracket/api/simulate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: state.captchaToken || "", picks, mode: state.mode }),
+      body: JSON.stringify({ token: await getRecaptchaToken(), picks, mode: state.mode }),
     });
     if (!resp.ok) {
       const e = await resp.json().catch(() => ({}));
       throw new Error(e.error || `HTTP ${resp.status}`);
     }
     const result = await resp.json();
-    state.captchaToken = null;
-    if (window.grecaptcha) try { grecaptcha.reset(); } catch(e) {}
     loadServerResult(result);
     renderAllSlots();
     updateButtons();
@@ -496,18 +493,23 @@ function enableExports() {
 
 // ─── Button state ─────────────────────────────────────────────────────────────
 function updateButtons() {
-  const hasToken = !!state.captchaToken || !window.RECAPTCHA_SITE_KEY;
   const resimBtn = document.getElementById("btn-resim");
-  if (resimBtn) resimBtn.disabled = !hasToken;
+  if (resimBtn) resimBtn.disabled = false;
 
-  // Simulate remaining: enabled when any game has both teams but no winner
   const remainBtn = document.getElementById("btn-sim-remaining");
-  if (remainBtn) remainBtn.disabled = false; // always allow; shows msg if nothing to do
+  if (remainBtn) remainBtn.disabled = false;
 }
 
-// ─── reCAPTCHA ────────────────────────────────────────────────────────────────
-window.onCaptchaSuccess = token => { state.captchaToken = token; updateButtons(); };
-window.onCaptchaExpired = ()    => { state.captchaToken = null;  updateButtons(); };
+// ─── reCAPTCHA v3 ─────────────────────────────────────────────────────────────
+async function getRecaptchaToken() {
+  if (!window.RECAPTCHA_SITE_KEY || !window.grecaptcha) return "";
+  return new Promise((resolve, reject) => {
+    grecaptcha.ready(() => {
+      grecaptcha.execute(window.RECAPTCHA_SITE_KEY, { action: "simulate" })
+        .then(resolve).catch(reject);
+    });
+  });
+}
 
 // ─── Mode toggle ──────────────────────────────────────────────────────────────
 function setupModeToggle() {
@@ -543,26 +545,61 @@ function exportCSV() {
   downloadBlob(new Blob([csv], {type:"text/csv"}), "bracket-2026.csv");
 }
 
+function bracketSnapshot() {
+  // Clone the bracket and replace <input> elements with <div>s so html2canvas
+  // renders text at the correct vertical position (inputs misalign in canvas).
+  const src = document.getElementById("bracket-container");
+  if (!src) return null;
+  const clone = src.cloneNode(true);
+  clone.querySelectorAll("input").forEach(inp => {
+    const div = document.createElement("div");
+    div.textContent = inp.value;
+    div.className = inp.className;
+    // Copy computed styles that affect layout
+    const cs = getComputedStyle(inp);
+    div.style.cssText = [
+      `width:${cs.width}`, `height:${cs.height}`, `font:${cs.font}`,
+      `color:${cs.color}`, `background:${cs.backgroundColor}`,
+      `border:${cs.border}`, `padding:${cs.padding}`,
+      `box-sizing:${cs.boxSizing}`, `display:flex`,
+      `align-items:center`, `overflow:hidden`, `white-space:nowrap`,
+    ].join(";");
+    inp.replaceWith(div);
+  });
+  // Attach off-screen so html2canvas can measure it
+  clone.style.position = "fixed";
+  clone.style.top = "-9999px";
+  clone.style.left = "-9999px";
+  document.body.appendChild(clone);
+  return clone;
+}
+
 function exportPNG() {
-  const e = document.getElementById("bracket-container");
-  if (!e || !window.html2canvas) { setStatus("html2canvas not loaded","error"); return; }
+  if (!window.html2canvas) { setStatus("html2canvas not loaded","error"); return; }
   setStatus("Generating PNG…","");
-  html2canvas(e, {backgroundColor:"#0d1117", scale:1.5})
-    .then(c => c.toBlob(b => { downloadBlob(b,"bracket-2026.png"); setStatus("PNG downloaded.","success"); }))
-    .catch(e => setStatus(`PNG failed: ${e.message}`,"error"));
+  const clone = bracketSnapshot();
+  if (!clone) { setStatus("Nothing to export","error"); return; }
+  html2canvas(clone, {backgroundColor:"#0d1117", scale:2, useCORS:true, logging:false})
+    .then(c => {
+      document.body.removeChild(clone);
+      c.toBlob(b => { downloadBlob(b,"bracket-2026.png"); setStatus("PNG downloaded.","success"); });
+    })
+    .catch(err => { document.body.removeChild(clone); setStatus(`PNG failed: ${err.message}`,"error"); });
 }
 
 function exportPDF() {
-  const e = document.getElementById("bracket-container");
-  if (!e || !window.html2canvas || !window.jspdf) { setStatus("PDF libraries not loaded","error"); return; }
+  if (!window.html2canvas || !window.jspdf) { setStatus("PDF libraries not loaded","error"); return; }
   setStatus("Generating PDF…","");
-  html2canvas(e, {backgroundColor:"#0d1117", scale:1.5}).then(c => {
+  const clone = bracketSnapshot();
+  if (!clone) { setStatus("Nothing to export","error"); return; }
+  html2canvas(clone, {backgroundColor:"#0d1117", scale:2, useCORS:true, logging:false}).then(c => {
+    document.body.removeChild(clone);
     const {jsPDF} = window.jspdf;
     const pdf = new jsPDF({orientation:"landscape", unit:"px", format:[c.width, c.height]});
     pdf.addImage(c.toDataURL("image/png"), "PNG", 0, 0, c.width, c.height);
     pdf.save("bracket-2026.pdf");
     setStatus("PDF downloaded.","success");
-  }).catch(e => setStatus(`PDF failed: ${e.message}`,"error"));
+  }).catch(err => { document.body.removeChild(clone); setStatus(`PDF failed: ${err.message}`,"error"); });
 }
 
 function downloadBlob(blob, name) {
@@ -579,7 +616,7 @@ function setStatus(msg, type) {
 }
 
 function resetBracket() {
-  state.teamNames = {}; state.gameResults = {}; state.captchaToken = null;
+  state.teamNames = {}; state.gameResults = {};
   saveState(); location.reload();
 }
 

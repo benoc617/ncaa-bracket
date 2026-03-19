@@ -5,11 +5,14 @@ Serves the bracket UI and provides simulate + health endpoints.
 import os
 import requests
 from flask import Flask, render_template, jsonify, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from bracket import simulate_tournament
 from teams import TEAMS_BY_REGION
 
 app = Flask(__name__, static_folder="static", static_url_path="/bracket/static", template_folder="templates")
+# Trust X-Forwarded-For from the ALB (1 proxy hop)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 RECAPTCHA_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify"
 RECAPTCHA_SECRET_KEY = os.environ.get("RECAPTCHA_SECRET_KEY", "")
@@ -56,10 +59,10 @@ def simulate():
                 timeout=5,
             )
             result = resp.json()
-        except Exception:
+        except requests.RequestException:
             return jsonify({"error": "reCAPTCHA verification unavailable"}), 503
 
-        if not result.get("success"):
+        if not result.get("success") or result.get("score", 1.0) < 0.5:
             return jsonify({"error": "reCAPTCHA verification failed"}), 403
 
     # Build teams_by_region using user-supplied names where provided
