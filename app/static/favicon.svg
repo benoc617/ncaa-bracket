@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="4" fill="#161b22"/>
+  <!-- bracket lines -->
+  <path d="M4 6 L4 14 L12 14" stroke="#58a6ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M4 26 L4 18 L12 18" stroke="#58a6ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 14 L12 18" stroke="#58a6ff" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M12 16 L20 16" stroke="#58a6ff" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M20 11 L20 16 L28 16" stroke="#3fb950" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 21 L20 16" stroke="#3fb950" stroke-width="2" fill="none" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NCAA Bracket 2026</title>
+  <link rel="stylesheet" href="/bracket/static/bracket.css">
+
+  {# reCAPTCHA v2 API (loaded async) #}
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+
+  {# html2canvas for PNG/PDF export (loaded from CDN) #}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"
+          integrity="sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA=="
+          crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  {# jsPDF for PDF export #}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
+          integrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfYHyS5WgRjA=="
+          crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  {# Pass server data to client #}
+  <script>
+    // Initial team names from server (fallback if localStorage is empty)
+    window.INITIAL_TEAMS = {{ teams | tojson }};
+    window.RECAPTCHA_SITE_KEY = {{ recaptcha_site_key | tojson }};
+  </script>
+</head>
+<body>
+
+  <!-- ── Header ─────────────────────────────────────────────────────────── -->
+  <header class="header">
+    <h1>🏀 NCAA Bracket 2026</h1>
+    <div class="header-controls">
+      <label class="toggle-label">
+        <input type="checkbox" id="insane-mode">
+        Insane Mode
+      </label>
+      <button class="btn" id="btn-reset">Reset</button>
+    </div>
+  </header>
+
+  <!-- ── Bracket ────────────────────────────────────────────────────────── -->
+  <div class="bracket-wrapper">
+    <div class="bracket-container" id="bracket-container">
+      {# Bracket DOM is built entirely by bracket.js #}
+    </div>
+  </div>
+
+  <!-- ── Bottom Bar: captcha + simulate + export ───────────────────────── -->
+  <div class="bottom-bar">
+
+    <div class="captcha-area">
+      {% if recaptcha_site_key %}
+        <div class="g-recaptcha"
+             data-sitekey="{{ recaptcha_site_key }}"
+             data-callback="onCaptchaSuccess"
+             data-expired-callback="onCaptchaExpired">
+        </div>
+      {% else %}
+        <span class="status-msg" style="color: #e3b341;">
+          ⚠ reCAPTCHA not configured (dev mode — simulate freely)
+        </span>
+      {% endif %}
+    </div>
+
+    <button class="btn btn-secondary" id="btn-sim-remaining">
+      Simulate Remaining
+    </button>
+    <button class="btn btn-primary btn-simulate" id="btn-resim" disabled>
+      Re-simulate All
+    </button>
+
+    <span class="status-msg" id="status-msg"></span>
+
+    <div class="export-group">
+      <button class="btn btn-export" id="btn-csv" disabled>Export CSV</button>
+      <button class="btn btn-export" id="btn-png" disabled>Export PNG</button>
+      <button class="btn btn-export" id="btn-pdf" disabled>Export PDF</button>
+    </div>
+  </div>
+
+  <script src="/bracket/static/bracket.js"></script>
+
+  <!-- ── Attribution ───────────────────────────────────────────────────────── -->
+  <footer class="attribution-bar">
+    Inspired by <a href="https://github.com/protovoltaic/ncaa" target="_blank" rel="noopener">protovoltaic/ncaa</a>,
+    used with permission. Simulation uses seed-weighted probability;
+    original algorithm by <strong>protovoltaic</strong>.
+  </footer>
+</body>
+</html>
